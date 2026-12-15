@@ -170,6 +170,9 @@ let noticeIsError = false
 let flowMode = null
 let flowPlan = null
 let planSeq = 0
+let manualVersionPick = false
+/** Refreshes are serialized: a click while boot is still fetching queues one fresh request instead of dropping it. */
+let versionsQueue = Promise.resolve(false)
 
 /* ---------- Pet animation ---------- */
 
@@ -419,6 +422,7 @@ function renderVersionOptions() {
       item.append(badge)
     }
     item.addEventListener('click', () => {
+      manualVersionPick = true
       selectedVersion = version
       renderVersionValue()
       renderVersionOptions()
@@ -430,22 +434,41 @@ function renderVersionOptions() {
   els.versionList.append(fragment)
 }
 
-async function loadVersions() {
+/**
+ * Every call asks the main process for the registry's current list. The renderer keeps no
+ * cache of its own: opening a flow or the version dropdown always refreshes, so a release
+ * published after this window started is visible without restarting the app.
+ */
+function loadVersions() {
+  versionsQueue = versionsQueue.catch(() => false).then(loadVersionsOnce)
+  return versionsQueue
+}
+
+async function loadVersionsOnce() {
+  let result
   try {
-    const result = await window.api.listVersions()
-    versions = Array.isArray(result?.versions) ? result.versions : []
-    versionTags = result?.tags ?? {}
-    if (!selectedVersion) {
-      selectedVersion = result?.latest ?? versions[0] ?? null
-      renderVersionValue()
-      if (flowMode === 'upgrade' && !flowPlan) buildPlan()
-    }
-    if (result?.latest) els.latestTag.textContent = t('flow.latest', { version: result.latest })
-    renderVersionOptions()
-  } catch {
-    versions = []
-    renderVersionOptions()
+    result = await window.api.listVersions()
+  } catch (error) {
+    result = { error: error.message }
   }
+  const listed = Array.isArray(result?.versions) ? result.versions : []
+  // Keep the previous list when the refresh itself fails; an error response carries no versions.
+  if (!result || (result.error && !listed.length)) {
+    if (flowMode === 'upgrade' && !flowPlan) buildPlan()
+    return false
+  }
+  const before = selectedVersion
+  versions = listed
+  versionTags = result.tags ?? {}
+  const latest = result.latest ?? versions[0] ?? null
+  const selectionGone = selectedVersion && !versions.includes(selectedVersion)
+  // A fresh list replaces the automatic "latest" selection; an explicit user pick is kept.
+  if (latest && (!manualVersionPick || !selectedVersion || selectionGone)) selectedVersion = latest
+  renderVersionValue()
+  if (result.latest) els.latestTag.textContent = t('flow.latest', { version: result.latest })
+  renderVersionOptions()
+  if (flowMode === 'upgrade' && (!flowPlan || selectedVersion !== before)) buildPlan()
+  return true
 }
 
 function openDropdown() {
@@ -487,12 +510,15 @@ function openFlow(mode) {
   els.flowForce.hidden = true
   els.flowForceNote.hidden = true
   els.flowNote.hidden = true
+  manualVersionPick = false
+  closeDropdown()
   if (mode === 'install') {
     els.flowSummary.textContent = t('flow.installSummary')
   } else {
-    buildPlan()
+    els.flowSummary.textContent = t('flow.fetchingVersions')
   }
-  if (!versions.length) loadVersions()
+  // The registry is the source of truth: never plan an upgrade from a list fetched at boot.
+  void loadVersions()
 }
 
 function closeFlow() {
@@ -932,9 +958,12 @@ els.flowForce.addEventListener('click', async () => {
 })
 
 els.versionPicker.addEventListener('click', () => {
-  if (dropdownOpen) closeDropdown()
-  else openDropdown()
-  if (!versions.length) loadVersions()
+  if (dropdownOpen) {
+    closeDropdown()
+    return
+  }
+  openDropdown()
+  void loadVersions()
 })
 
 document.addEventListener('mousedown', (event) => {

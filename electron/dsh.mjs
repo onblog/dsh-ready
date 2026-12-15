@@ -28,9 +28,9 @@ function requestHead(url, timeout = 8000) {
   })
 }
 
-function requestJson(url, timeout = 12000) {
+function requestJson(url, timeout = 12000, headers = {}) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { timeout }, (res) => {
+    const req = https.get(url, { timeout, headers }, (res) => {
       if (res.statusCode !== 200) {
         res.resume()
         reject(new Error(`HTTP ${res.statusCode}`))
@@ -236,7 +236,8 @@ function compareVersions(a, b) {
 
 /** Fetch the available versions and dist-tags, used for the version dropdown during install. */
 export async function listVersions(registry) {
-  const meta = await requestJson(`${registry}/${PACKAGE.replace('/', '%2f')}`, 20000)
+  // The version list is always read fresh; ask the registry's CDN not to serve a cached packument.
+  const meta = await requestJson(`${registry}/${PACKAGE.replace('/', '%2f')}`, 20000, { 'Cache-Control': 'no-cache' })
   const tags = meta['dist-tags'] ?? {}
   const versions = Object.keys(meta.versions ?? {}).sort(compareVersions)
   const tagVersions = [...new Set(Object.values(tags))]

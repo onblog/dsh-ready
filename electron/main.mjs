@@ -739,7 +739,13 @@ ipcMain.handle('state:get', async () => {
 ipcMain.handle('versions:list', async () => {
   try {
     registry = registry ?? (await pickRegistry())
-    return await listVersions(registry)
+    const list = await listVersions(registry)
+    // The list is fetched on every open, so it also refreshes the "latest" label other surfaces show.
+    if (list.latest && list.latest !== latestCache.value) {
+      latestCache = { value: list.latest, at: Date.now() }
+      void emitState()
+    }
+    return list
   } catch (error) {
     return { latest: latestCache.value, versions: [], error: error.message }
   }

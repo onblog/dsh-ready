@@ -98,6 +98,12 @@ No request payload. Response fields:
 
 ### `versions:list`
 
+Every call fetches the installable versions from the registry again (no in-process cache, and
+`Cache-Control: no-cache` so a CDN cannot return an old packument). The renderer calls it each
+time the install/upgrade flow opens or the version dropdown expands — the upgrade flow builds
+its plan only after the fresh list arrives. A changed `latest` also updates `state.latestVersion`
+and broadcasts the state.
+
 | Field | Meaning |
 | --- | --- |
 | latest | latest version |

@@ -52,7 +52,10 @@ DSH（DeepSeek Harness）目前只能通过命令行 `dsh web` 启动，非开�
 
 ### `versions:list`
 
-拉取可安装版本，供版本下拉使用。
+每次调用都向 registry 重新拉取可安装版本，供版本下拉使用；不读进程内缓存，并带
+`Cache-Control: no-cache` 以免 CDN 返回旧版清单。渲染进程在每次打开安装/升级流程或
+展开版本下拉时调用它（升级流程拿到新列表后再生成升级计划）；结果里的 `latest` 若变化，
+同时更新 `state.latestVersion` 并广播状态。
 
 | 字段 | 含义 | 取值范围 |
 | --- | --- | --- |
