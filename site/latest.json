@@ -1,9 +1,9 @@
 {
-  "version": "1.2.7",
-  "released_at": "2026-11-28",
+  "version": "1.2.8",
+  "released_at": "2026-12-15",
   "files": {
-    "arm64":  { "key": "dsh-ready/releases/dsh-ready-1.2.7-arm64.dmg", "name": "dsh-ready-1.2.7-arm64.dmg", "size": 127122523, "sha256": "0aa0ecbc85636bbca7b7adf502248a5cefd88a2cdfac83fc89c000c70abbbd8d" },
-    "x64":    { "key": "dsh-ready/releases/dsh-ready-1.2.7-x64.dmg", "name": "dsh-ready-1.2.7-x64.dmg", "size": 134145619, "sha256": "f8618ee373115844021f23e79411778eaef89c9334a49d28f4e910ed15e4dd3d" },
-    "win-x64": { "key": "dsh-ready/releases/dsh-ready-1.2.7-x64.exe", "name": "dsh-ready-1.2.7-x64.exe", "size": 125448303, "sha256": "bded8f6b0be066d21418d1620ab707308a80649a9aba3167afaa922cb8974f35" }
+    "arm64":  { "key": "dsh-ready/releases/dsh-ready-1.2.8-arm64.dmg", "name": "dsh-ready-1.2.8-arm64.dmg", "size": 127123177, "sha256": "f1a9f0a9e6641f00f6f79f630a08fa8b9b1291915ece8c8937866e7632cd6082" },
+    "x64":    { "key": "dsh-ready/releases/dsh-ready-1.2.8-x64.dmg", "name": "dsh-ready-1.2.8-x64.dmg", "size": 134146042, "sha256": "e460226d090e63d9b79f1e94b1c606e287ce003c81d177b99437683125619982" },
+    "win-x64": { "key": "dsh-ready/releases/dsh-ready-1.2.8-x64.exe", "name": "dsh-ready-1.2.8-x64.exe", "size": 125448635, "sha256": "4f326e1ebdc6f21e9fbd6e7ab29c5909419c1d32b0c823bae7bf85a09cf4b7f4" }
   }
 }
