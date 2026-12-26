@@ -26,8 +26,17 @@ import {
   primeGlobalPrefix,
 } from './dsh.mjs'
 import { resolveRuntime, runtimeState, clearRuntimeCache, logToolchain } from './runtime.mjs'
-import { start, stop, currentState, sleepInhibitor, onAccessUrl } from './server.mjs'
-import { findExternalDsh, killExternalDsh, waitPortFree } from './external.mjs'
+import {
+  start,
+  stop,
+  currentState,
+  sleepInhibitor,
+  onAccessUrl,
+  onServerExit,
+  OWNER_ENV,
+  ownerToken,
+} from './server.mjs'
+import { findExternalDsh, killExternalDsh, waitPortFree, processHasEnv } from './external.mjs'
 import { buildUpgradePlan, applyUpgradePlan, removeProfileConfig, uninstallProfilePlugins } from './plugins.mjs'
 import { ensureShellEnv } from './shellenv.mjs'
 import { compareVersions, parseVersion } from './semver.mjs'
@@ -41,6 +50,8 @@ const THEMES = ['light', 'dark']
 const LANGS = ['zh', 'en']
 /** A failed automatic check retries after this long; a successful one is gated at 24h. */
 const UPDATE_RETRY_MS = 60 * 60 * 1000
+/** A DSH launched here can restart itself; a same-port instance seen this soon is that restart. */
+const RESTART_TAKEOVER_WINDOW_MS = 2 * 60 * 1000
 
 /** Language: the shared rule (paths.resolveLanguage), fed with Electron's own locale. */
 function resolveLang() {
@@ -71,6 +82,8 @@ let registry = null
 let latestCache = { value: null, at: 0 }
 let task = null
 let external = null
+let restartWatch = null
+const autoTakeoverAttempts = new Set()
 let quitting = false
 let readyToQuit = false
 let shuttingDown = false
@@ -603,6 +616,7 @@ function syncAppMenu() {
 /** Refresh the "DSH started another way" detection result; returns whether it changed. */
 async function refreshExternal() {
   if (currentState().running) {
+    restartWatch = null
     const changed = external !== null
     external = null
     return changed
@@ -612,6 +626,53 @@ async function refreshExternal() {
   const changed = JSON.stringify(next) !== JSON.stringify(external)
   external = next
   return changed
+}
+
+/**
+ * Replace an external instance with one this app owns. Shared by the manual button
+ * and by the automatic path for a DSH that restarted after we started it.
+ */
+async function takeoverExternal(target, { automatic = false } = {}) {
+  push(automatic
+    ? `检测到 DSH 自行重启，正在自动接管：先停止新进程 PID ${target.pid}`
+    : `接管 DSH：先停止外部进程 PID ${target.pid}`)
+  await killExternalDsh(target.pid)
+  const freed = await waitPortFree(target.port)
+  if (!freed) throw new Error(`端口 ${target.port} 仍被占用，请稍后重试`)
+  external = null
+  return start(readSettings().port)
+}
+
+/**
+ * A restarted DSH no longer belongs to the child process we spawned. Its replacement
+ * still carries our OWNER_ENV token when the restart helper inherited the environment,
+ * so take it over without making the user press the takeover button. The short window
+ * after an unexplained exit also covers platforms where the environment is unreadable.
+ */
+async function autoTakeoverRestart() {
+  const target = external
+  if (!target || task) return
+  const watch = restartWatch
+  if (!watch || watch.port !== target.port || autoTakeoverAttempts.has(target.pid)) return
+  if (Date.now() > watch.until && !(await processHasEnv(target.pid, OWNER_ENV, ownerToken()))) {
+    restartWatch = null
+    return
+  }
+  // The wait above can overlap a manual action; only take over the instance we inspected.
+  if (task || external?.pid !== target.pid) return
+  autoTakeoverAttempts.add(target.pid)
+  restartWatch = null
+  try {
+    task = 'takingover'
+    await emitState()
+    const url = await takeoverExternal(target, { automatic: true })
+    push(`自动接管完成：${url}`)
+  } catch (error) {
+    push(`自动接管失败：${error.message}`)
+  } finally {
+    task = null
+    await emitState()
+  }
 }
 
 async function buildState() {
@@ -725,6 +786,11 @@ onAccessUrl(() => {
   syncTrayMenu()
   syncAppMenu()
   void emitState()
+})
+
+onServerExit((info) => {
+  if (!info.unexpected || !info.port) return
+  restartWatch = { port: info.port, until: Date.now() + RESTART_TAKEOVER_WINDOW_MS }
 })
 
 ipcMain.handle('state:get', async () => {
@@ -895,6 +961,8 @@ ipcMain.handle('dsh:start', async () => {
 })
 
 ipcMain.handle('dsh:stop', async () => {
+  // An explicit stop cancels any pending auto-takeover from an earlier unexpected exit.
+  restartWatch = null
   try {
     task = 'stopping'
     await emitState()
@@ -924,12 +992,7 @@ ipcMain.handle('dsh:takeover', async () => {
   try {
     task = 'takingover'
     await emitState()
-    push(`接管 DSH：先停止外部进程 PID ${target.pid}`)
-    await killExternalDsh(target.pid)
-    const freed = await waitPortFree(target.port)
-    if (!freed) throw new Error(`端口 ${target.port} 仍被占用，请稍后重试`)
-    external = null
-    const url = await start(readSettings().port)
+    const url = await takeoverExternal(target)
     return { ok: true, url }
   } catch (error) {
     return { ok: false, message: error.message }
@@ -1241,6 +1304,7 @@ app.whenReady().then(async () => {
       // A crashed/exited DSH has to reach the UI too; external-instance changes alone
       // would leave the button and the app-window title saying "running".
       if (changed || currentState().running !== wasRunning) await emitState()
+      await autoTakeoverRestart()
     } catch {
       // Keep the previous result when detection fails.
     }

@@ -79,7 +79,8 @@ const messages = {
     'features.env.desc':
       '启动前读取登录 shell 环境，API Key、代理、PATH 都会带进去，不会出现「终端能跑、双击打不开」。',
     'features.external.title': '不和你抢端口',
-    'features.external.desc': '检测同一端口上的外部实例，可以一键接管重启；其它端口的 DSH 不会被碰。',
+    'features.external.desc':
+      '检测同一端口上的外部实例，可以一键接管重启；由 DSH 就位启动的实例中途重启后会自动接管，其它端口的 DSH 不会被碰。',
     'features.upgrade.title': '升级前先核对插件',
     'features.upgrade.desc':
       '逐个检查第三方插件声明的 DSH 兼容范围，有阻塞项只提示、不动现有环境；通过后才列出命令并执行。',
@@ -204,7 +205,7 @@ const messages = {
       'It reads your login shell environment before starting, so API keys, proxies and PATH come along. No more “works in the terminal, broken on double-click”.',
     'features.external.title': 'Never fights over a port',
     'features.external.desc':
-      'It detects an instance already listening on the target port and can take it over. DSH on other ports is left alone.',
+      'It detects an instance on the target port and can take it over. A DSH it started that restarts itself is taken over automatically. DSH on other ports is left alone.',
     'features.upgrade.title': 'Plugins checked before upgrading',
     'features.upgrade.desc':
       'Every third-party plugin is checked against the target version first. Blockers are reported, nothing is touched; only then are the commands shown and run.',

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 
 const DEFAULT_WEB_PORT = 3080
 const IS_WIN = process.platform === 'win32'
@@ -99,6 +100,25 @@ export async function findExternalDsh(targetPort) {
     if (ports.includes(wanted)) return { pid, port: wanted, url: `http://127.0.0.1:${wanted}` }
   }
   return null
+}
+
+/**
+ * Whether a running process carries an environment entry. POSIX can read it from
+ * `ps eww` / `/proc`; Windows has no equivalent built-in inspection, so the caller
+ * falls back to the time window there.
+ */
+export async function processHasEnv(pid, name, value) {
+  if (!pid || !value || IS_WIN) return false
+  const entry = `${name}=${value}`
+  if (process.platform === 'linux') {
+    try {
+      return readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(entry)
+    } catch {
+      return false
+    }
+  }
+  const output = await runCommand('ps', ['eww', '-p', String(pid), '-o', 'command='])
+  return output.split(/\s+/).includes(entry)
 }
 
 /** Stop an external dsh process: SIGTERM first, SIGKILL after the timeout. */

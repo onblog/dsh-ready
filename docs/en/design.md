@@ -33,7 +33,13 @@ at a time.
 5. External instance → scan the system for `dsh web` processes every 4 seconds, but
    only accept one listening on the **target port**. When found, the status becomes
    "running (external)" and the user can stop it or take it over. DSH on other ports
-   is never touched.
+   is never touched. If a DSH started by this app exits unexpectedly, a new `dsh web`
+   on the same port within two minutes is treated as its own restart and taken over
+   automatically. Later instances also qualify when they inherited the
+   `DSH_READY_OWNER` environment marker written at launch (readable on POSIX). Exits
+   caused by an explicit stop, restart, upgrade or quit never trigger this. Automatic
+   takeover runs the same flow — stop the replacement, wait for the port, start from
+   the app — so the new process gets the current token and logs.
 6. Runtime → read Node/npm from the login shell and log both versions. When Node is
    missing, older than 22.18 or ships without npm, never modify the user's environment;
    direct the user to the English Node.js download page for manual installation.
@@ -140,6 +146,10 @@ compatible plugins.
 - `dsh:stop` → `{ ok }`; stops the app-started instance or the accepted external one.
 - `dsh:takeover` → `{ ok, url }` or `{ ok: false, cancelled }`; confirms the PID and
   port, stops the external process, waits for the port, then restarts from the app.
+  When a DSH that this app started restarts itself (its process exited unexpectedly
+  and a same-port instance appeared), the main process runs the same flow without a
+  confirmation dialog; the status briefly becomes `takingover` and the log records
+  the automatic takeover.
 - `dsh:open` opens the current token URL according to the persisted **open target**:
   the app window (default) or the system browser.
 
@@ -425,9 +435,9 @@ macOS Apple Silicon (arm64), macOS Intel (x64) and Windows (x64).
 
 | Artifact | Command | Notes |
 | --- | --- | --- |
-| `dsh-ready-1.2.8-arm64.dmg` | `npm run dist:mac:arm64` | Apple Silicon |
-| `dsh-ready-1.2.8-x64.dmg` | `npm run dist:mac:x64` | Intel; cross-builds on Apple Silicon |
-| `dsh-ready-1.2.8-x64.exe` | `npm run dist:win` | NSIS; cross-builds on Apple Silicon |
+| `dsh-ready-1.3.0-arm64.dmg` | `npm run dist:mac:arm64` | Apple Silicon |
+| `dsh-ready-1.3.0-x64.dmg` | `npm run dist:mac:x64` | Intel; cross-builds on Apple Silicon |
+| `dsh-ready-1.3.0-x64.exe` | `npm run dist:win` | NSIS; cross-builds on Apple Silicon |
 
 - Cross-builds download the matching Electron build; Intel/Windows packaging works on
   an Apple Silicon Mac without Wine.

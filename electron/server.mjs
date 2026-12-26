@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { createConnection } from 'node:net'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -29,17 +30,45 @@ let openUrl = null
 let port = null
 let stopping = false
 
+/**
+ * Child-process marker. Plugins that restart DSH (`dsh-pocket`, `dshmarket`, ...)
+ * start a detached replacement with the old process's environment, so this token
+ * comes along. It proves the replacement is a descendant of the instance we
+ * started, instead of an unrelated `dsh web` someone opened in a terminal.
+ */
+export const OWNER_ENV = 'DSH_READY_OWNER'
+const OWNER_TOKEN = randomUUID()
+export function ownerToken() {
+  return OWNER_TOKEN
+}
+
 const accessUrlListeners = new Set()
+const serverExitListeners = new Set()
 
 /** Fires whenever the token URL appears or disappears; the app window uses it to reload. */
 export function onAccessUrl(listener) {
   accessUrlListeners.add(listener)
 }
 
+/** Fires after every exit of the process we started; `unexpected` excludes our own stops. */
+export function onServerExit(listener) {
+  serverExitListeners.add(listener)
+}
+
 function notifyAccessUrl() {
   for (const listener of accessUrlListeners) {
     try {
       listener()
+    } catch {
+      // A listener must never break the server lifecycle.
+    }
+  }
+}
+
+function notifyServerExit(info) {
+  for (const listener of serverExitListeners) {
+    try {
+      listener(info)
     } catch {
       // A listener must never break the server lifecycle.
     }
@@ -120,7 +149,7 @@ export async function start(targetPort) {
   }
   port = desired
   // runtimeEnv() already puts node's bin dir first on PATH and adds the configured proxy.
-  const env = runtimeEnv(runtime)
+  const env = { ...runtimeEnv(runtime), [OWNER_ENV]: OWNER_TOKEN }
   const settings = readSettings()
   const extra = parseDshArgs(settings.dshArgs)
   if (extra.dropped.length) push(`已忽略不可用的启动参数：${extra.dropped.join(' ')}`)
@@ -173,6 +202,9 @@ export async function start(targetPort) {
   })
 
   child.on('exit', (code, signal) => {
+    const requested = stopping
+    const exitedPort = port
+    const exitedPid = child?.pid ?? null
     const reason = signal ? `信号 ${signal}` : `退出码 ${code}`
     push(stopping ? `DSH 已停止（${reason}）` : `DSH 进程已退出（${reason}）`)
     child = null
@@ -181,6 +213,7 @@ export async function start(targetPort) {
     openUrl = null
     stopping = false
     notifyAccessUrl()
+    notifyServerExit({ pid: exitedPid, port: exitedPort, unexpected: !requested })
   })
 
   push('等待 DSH 就绪…')
