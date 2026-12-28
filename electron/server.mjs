@@ -9,6 +9,7 @@ import { ensureRuntime, runtimeEnv } from './runtime.mjs'
 import { readSettings, parseDshArgs } from './paths.mjs'
 import { push } from './logger.mjs'
 import { ensureShellEnv } from './shellenv.mjs'
+import { listeningPidsOnPort } from './external.mjs'
 
 const PORT_PATTERN = /http:\/\/127\.0\.0\.1:(\d+)\//
 
@@ -125,7 +126,13 @@ async function waitReady(timeoutMs = 120000) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (!child) return false
-    if (port && (await probe(port))) return true
+    if (port && (await probe(port))) {
+      // The port answering is not proof our child got it: a restarted DSH's
+      // recovery page (or another leftover listener) can answer the probe while
+      // our own child is still booting and about to fail on EADDRINUSE.
+      const owners = await listeningPidsOnPort(port)
+      if (child && owners.includes(child.pid)) return true
+    }
     await new Promise((resolve) => setTimeout(resolve, 400))
   }
   return false

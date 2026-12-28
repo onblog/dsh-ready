@@ -65,6 +65,21 @@ async function listeningPorts(pid) {
   return ports
 }
 
+/** PIDs listening on a TCP port; used to confirm our own child owns the readiness probe. */
+export async function listeningPidsOnPort(port) {
+  if (IS_WIN) {
+    const pid = await listeningPidOnPort(port)
+    return pid ? [pid] : []
+  }
+  const output = await runCommand('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'])
+  return [...new Set(
+    output
+      .split('\n')
+      .map((line) => Number(line.trim()))
+      .filter((pid) => Number.isInteger(pid) && pid > 0),
+  )]
+}
+
 /**
  * Find dsh web processes listening on the given port that this console does not own.
  * Only one instance is reported; dsh on a different port is not managed by this console and is left alone.

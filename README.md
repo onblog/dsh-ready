@@ -53,9 +53,9 @@ and the browser stays a one-setting alternative.
 
 | Platform | Installer | Notes |
 | --- | --- | --- |
-| macOS Apple Silicon | `dsh-ready-1.3.0-arm64.dmg` | M1 / M2 / M3 / M4 |
-| macOS Intel | `dsh-ready-1.3.0-x64.dmg` | Intel-based Macs |
-| Windows x64 | `dsh-ready-1.3.0-x64.exe` | Windows 10 / 11 |
+| macOS Apple Silicon | `dsh-ready-1.3.1-arm64.dmg` | M1 / M2 / M3 / M4 |
+| macOS Intel | `dsh-ready-1.3.1-x64.dmg` | Intel-based Macs |
+| Windows x64 | `dsh-ready-1.3.1-x64.exe` | Windows 10 / 11 |
 
 Grab them from **[dsh.wordtk.com](https://dsh.wordtk.com)** — the installers live on R2
 and the site always serves the newest version.
@@ -88,8 +88,8 @@ All screenshots are captured from the real app running inside a sandbox, by
   Skip it with `DSH_READY_SKIP_SHELL_ENV=1`.
 - **One instance, one port.** It polls every 4 seconds for a `dsh web` listening on
   the target port; if something else runs there you can stop it or take it over.
-  A DSH it started that restarts itself is taken over automatically, with no
-  confirmation click. DSH on other ports is never touched.
+  A DSH it started that restarts itself is taken over automatically after it has
+  stayed up for 15 seconds — no confirmation click. DSH on other ports is never touched.
 - **Upgrade plan before upgrade.** Plugin `peerDependencies` on `@deepseek-ai/dsh*`
   and `engines.dsh` are checked against the target version. A blocker is reported
   and nothing is touched; only a passing plan turns into executable commands. When

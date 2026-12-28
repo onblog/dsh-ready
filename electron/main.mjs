@@ -52,6 +52,13 @@ const LANGS = ['zh', 'en']
 const UPDATE_RETRY_MS = 60 * 60 * 1000
 /** A DSH launched here can restart itself; a same-port instance seen this soon is that restart. */
 const RESTART_TAKEOVER_WINDOW_MS = 2 * 60 * 1000
+/**
+ * A restart helper (dshmarket) only treats its replacement as up after the port
+ * has answered for 8 seconds. Taking over sooner kills the replacement while the
+ * helper is still watching, so that helper starts a recovery surface on the same
+ * port. Wait longer than that settle window before taking over.
+ */
+const RESTART_SETTLE_MS = 15 * 1000
 
 /** Language: the shared rule (paths.resolveLanguage), fed with Electron's own locale. */
 function resolveLang() {
@@ -650,10 +657,23 @@ async function takeoverExternal(target, { automatic = false } = {}) {
  * after an unexplained exit also covers platforms where the environment is unreadable.
  */
 async function autoTakeoverRestart() {
-  const target = external
-  if (!target || task) return
   const watch = restartWatch
-  if (!watch || watch.port !== target.port || autoTakeoverAttempts.has(target.pid)) return
+  if (!watch || task) return
+  const target = external
+  if (!target) {
+    // Only a replacement that stays visible across polls counts as settled.
+    watch.pid = null
+    watch.since = 0
+    return
+  }
+  if (watch.port !== target.port || autoTakeoverAttempts.has(target.pid)) return
+  if (watch.pid !== target.pid) {
+    watch.pid = target.pid
+    watch.since = Date.now()
+    push(`检测到 DSH 自行重启（PID ${target.pid}），等待 ${RESTART_SETTLE_MS / 1000} 秒确认稳定后自动接管`)
+    return
+  }
+  if (Date.now() - watch.since < RESTART_SETTLE_MS) return
   if (Date.now() > watch.until && !(await processHasEnv(target.pid, OWNER_ENV, ownerToken()))) {
     restartWatch = null
     return
@@ -790,7 +810,7 @@ onAccessUrl(() => {
 
 onServerExit((info) => {
   if (!info.unexpected || !info.port) return
-  restartWatch = { port: info.port, until: Date.now() + RESTART_TAKEOVER_WINDOW_MS }
+  restartWatch = { port: info.port, until: Date.now() + RESTART_TAKEOVER_WINDOW_MS, pid: null, since: 0 }
 })
 
 ipcMain.handle('state:get', async () => {

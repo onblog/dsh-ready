@@ -48,9 +48,9 @@ DeepSeek Harness（`dsh`）是一个命令行工具。对不常待在终端里�
 
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
-| macOS Apple Silicon | `dsh-ready-1.3.0-arm64.dmg` | M1 / M2 / M3 / M4 |
-| macOS Intel | `dsh-ready-1.3.0-x64.dmg` | Intel 芯片的 Mac |
-| Windows x64 | `dsh-ready-1.3.0-x64.exe` | Windows 10 / 11 |
+| macOS Apple Silicon | `dsh-ready-1.3.1-arm64.dmg` | M1 / M2 / M3 / M4 |
+| macOS Intel | `dsh-ready-1.3.1-x64.dmg` | Intel 芯片的 Mac |
+| Windows x64 | `dsh-ready-1.3.1-x64.exe` | Windows 10 / 11 |
 
 到 **[dsh.wordtk.com](https://dsh.wordtk.com)** 下载：安装包放在 R2，官网永远提供最新版本。
 
@@ -68,7 +68,7 @@ macOS 安装包带**自签名**（不是 Apple Developer ID），Apple Silicon �
 
 - **只用你环境里的 Node 与 npm。** 启动时读取登录 shell 的 Node/npm 并打印版本；缺 Node、版本低于 22.18 或缺 npm 时不修改环境，显示 Node.js 中文官网安装链接。DSH 用普通的 `npm install -g` 安装，不使用应用私有的 `--prefix`。
 - **登录 shell 环境。** 从 Finder 启动的图形应用只有 launchd 的精简环境。应用会执行一次 `$SHELL -ilc 'env -0'` 再合并，`~/.zshrc` 里的 API Key、代理、`PATH` 都能生效，和终端里手敲一致。想跳过就设 `DSH_READY_SKIP_SHELL_ENV=1`。
-- **只有一个实例、一个端口。** 每 4 秒扫描一次监听目标端口的 `dsh web`，发现外部实例可以停止或一键接管。由 DSH 就位启动的实例中途重启后会自动接管，不用再手点；其它端口的 DSH 一律不碰。
+- **只有一个实例、一个端口。** 每 4 秒扫描一次监听目标端口的 `dsh web`，发现外部实例可以停止或一键接管。由 DSH 就位启动的实例中途重启后，会等它稳定 15 秒再自动接管，不用再手点；其它端口的 DSH 一律不碰。
 - **先出升级计划，再动手。** 逐个核对插件声明的 `@deepseek-ai/dsh*` peer 范围与 `engines.dsh`，有阻塞项只提示、不改环境；检查通过才把命令列出来并执行。每次打开升级流程或展开版本下拉都会重新拉取 registry 的最新版本列表（不使用缓存），若某插件没有适配目标版本的发布版，可强制升级：先卸载不兼容插件（逐个把包名、版本和原因写进日志），再升级 DSH 与可适配插件。
 - **端口不偷偷改。** 默认 3080，在设置页改（主界面只读展示）；端口被占用时直接报错，而不是悄悄顺延到你找不到的地址。
 - **设置集中在一处。** 右上角只有四个图标：语言（文A）、主题、设置、退出。设置页分三组：常规（开机自启动、DSH 端口、打开方式（应用窗口 / 浏览器）、系统托盘图标、显示 Dock 图标、阻止空闲休眠（macOS）、主题、语言）、网络（npm 源自动/官方/镜像、HTTP(S) 代理、DSH 附加启动参数）、隐私与更新（匿名上报、自动检查更新、手动检查，以及 macOS 的系统权限检测）；端口只在设置页改，主界面只读；附加参数过白名单、绝不过 shell，`--port` 一律忽略。底部是「请我喝杯咖啡」。

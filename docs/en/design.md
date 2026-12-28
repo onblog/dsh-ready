@@ -37,9 +37,14 @@ at a time.
    on the same port within two minutes is treated as its own restart and taken over
    automatically. Later instances also qualify when they inherited the
    `DSH_READY_OWNER` environment marker written at launch (readable on POSIX). Exits
-   caused by an explicit stop, restart, upgrade or quit never trigger this. Automatic
-   takeover runs the same flow — stop the replacement, wait for the port, start from
-   the app — so the new process gets the current token and logs.
+   caused by an explicit stop, restart, upgrade or quit never trigger this. A candidate
+   must stay visible for 15 seconds before the automatic takeover runs:
+   dshmarket's restart helper watches the port for 8 seconds before accepting a
+   replacement, and killing that replacement sooner makes the helper start a recovery
+   page on the same port. Automatic takeover runs the same flow — stop the replacement,
+   wait for the port, start from the app — so the new process gets the current token
+   and logs. The readiness probe also requires the listening port to belong to the
+   child this app just started, not to any other HTTP page.
 6. Runtime → read Node/npm from the login shell and log both versions. When Node is
    missing, older than 22.18 or ships without npm, never modify the user's environment;
    direct the user to the English Node.js download page for manual installation.
@@ -435,9 +440,9 @@ macOS Apple Silicon (arm64), macOS Intel (x64) and Windows (x64).
 
 | Artifact | Command | Notes |
 | --- | --- | --- |
-| `dsh-ready-1.3.0-arm64.dmg` | `npm run dist:mac:arm64` | Apple Silicon |
-| `dsh-ready-1.3.0-x64.dmg` | `npm run dist:mac:x64` | Intel; cross-builds on Apple Silicon |
-| `dsh-ready-1.3.0-x64.exe` | `npm run dist:win` | NSIS; cross-builds on Apple Silicon |
+| `dsh-ready-1.3.1-arm64.dmg` | `npm run dist:mac:arm64` | Apple Silicon |
+| `dsh-ready-1.3.1-x64.dmg` | `npm run dist:mac:x64` | Intel; cross-builds on Apple Silicon |
+| `dsh-ready-1.3.1-x64.exe` | `npm run dist:win` | NSIS; cross-builds on Apple Silicon |
 
 - Cross-builds download the matching Electron build; Intel/Windows packaging works on
   an Apple Silicon Mac without Wine.
